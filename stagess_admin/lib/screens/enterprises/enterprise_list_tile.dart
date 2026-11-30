@@ -51,7 +51,7 @@ class EnterpriseListTile extends StatefulWidget {
 class EnterpriseListTileState extends State<EnterpriseListTile> {
   final _formKey = GlobalKey<FormState>();
   Future<bool> validate() async {
-    if (!widget.forceEditingMode && !_wasDetailsExpanded) return true;
+    if (!widget.forceEditingMode && !_isEditing) return true;
 
     // We do both like so, so all the fields get validated even if one is not valid
     await Future.wait([
@@ -90,7 +90,6 @@ class EnterpriseListTileState extends State<EnterpriseListTile> {
   }
 
   var _fetchFullDataCompleter = Completer<void>();
-  bool _wasDetailsExpanded = false;
   bool _forceDisabled = false;
   bool _isExpanded = false;
   bool _isEditing = false;
