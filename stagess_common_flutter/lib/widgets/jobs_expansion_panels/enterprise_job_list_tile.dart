@@ -86,6 +86,7 @@ class EnterpriseJobListController {
 
   Job get job => _job.copyWith(
         specialization: _specialization,
+        positionsOffered: Map.of(_positionsOffered),
         reservedForId: _reservedForPickerController == null
             ? _job.reservedForId
             : (_reservedForPickerController?.selectionId ?? ''),
