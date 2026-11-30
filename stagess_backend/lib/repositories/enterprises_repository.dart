@@ -705,6 +705,9 @@ class MySqlEnterprisesRepository extends EnterprisesRepository {
           job.reservedForId.isEmpty ? null : job.reservedForId.serialize(),
     };
 
+    await sqlInterface.performInsertQuery(
+        tableName: 'enterprise_jobs', data: baseData);
+
     final toWait = <Future>[];
     toWait
         .add(_insertPositionsOffered(job.positionsOffered, job.id.serialize()));
