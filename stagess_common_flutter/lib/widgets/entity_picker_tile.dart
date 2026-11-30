@@ -6,14 +6,13 @@ import 'package:stagess_common_flutter/widgets/autocomplete_options_builder.dart
 
 class EntityPickerController {
   TextEditingController? _textController;
-  // Allows to listen to changes to the _textController
   final List<VoidCallback> _listeners = [];
+
   void addListener(VoidCallback listener) {
     _listeners.add(listener);
   }
 
   void removeListener(VoidCallback listener) {
-    _textController?.removeListener(listener);
     _listeners.remove(listener);
   }
 
@@ -24,10 +23,14 @@ class EntityPickerController {
   String? get selection => _selection;
   String? get selectionId =>
       _allElements.entries.firstWhereOrNull((e) => e.value == _selection)?.key;
+
   set selection(String? value) {
     _selection = value;
     _textController?.text = value ?? '';
     _formKey.currentState?.didChange(value);
+    for (final listener in _listeners) {
+      listener();
+    }
   }
 
   EntityPickerController({
@@ -74,24 +77,50 @@ class EntityPickerTile extends StatelessWidget {
   }
 
   Widget _builder(BuildContext context, FormFieldState<String> state) {
+    final allOptions = [
+      controller.allElementsTitle,
+      ...controller._allElements.values,
+    ];
+
+    void commitSelectionFromText(String? rawText) {
+      final trimmedText = rawText?.trim() ?? '';
+
+      // Empty or matching the "all" title → revert to default
+      if (trimmedText.isEmpty ||
+          trimmedText.toLowerCase() ==
+              controller.allElementsTitle.trim().toLowerCase()) {
+        controller.selection = controller.allElementsTitle;
+        return;
+      }
+
+      final matchedValue = controller._allElements.values.firstWhereOrNull(
+        (v) => v.trim().toLowerCase() == trimmedText.toLowerCase(),
+      );
+
+      controller.selection = matchedValue ?? controller.allElementsTitle;
+    }
+
     return Autocomplete<String>(
       initialValue: TextEditingValue(text: controller._selection ?? ''),
       optionsBuilder: (textEditingValue) {
-        controller._selection =
-            textEditingValue.text.isEmpty ? null : textEditingValue.text;
+        final text = textEditingValue.text.trim();
+        final normalizedText = text.toLowerCase();
 
-        // We show everything if there is no text. Otherwise, we show only if
-        // the names containing that approach the text.
-        if (textEditingValue.text.isEmpty) {
-          return [
-            controller.allElementsTitle,
-            ...controller._allElements.values,
-          ];
+        // Suggestions are computed here; selection state should not be mutated,
+        // otherwise the parent widget rebuilds while the dropdown is opening and
+        // Enter/click selection becomes inconsistent.
+        // Show all options when empty or when the full default title is displayed
+        // (i.e. the user focused the field without changing it yet).
+        if (text.isEmpty ||
+            normalizedText ==
+                controller.allElementsTitle.trim().toLowerCase()) {
+          return allOptions;
         }
-        return controller._allElements.values.where(
+
+        return allOptions.where(
           (e) =>
-              e.toLowerCase().contains(textEditingValue.text.toLowerCase()) &&
-              e.toLowerCase() != textEditingValue.text.toLowerCase(),
+              e.toLowerCase().contains(normalizedText) &&
+              e.toLowerCase() != normalizedText,
         );
       },
       optionsViewBuilder: (context, onSelected, options) =>
@@ -100,34 +129,43 @@ class EntityPickerTile extends StatelessWidget {
         options: options,
         optionToString: (String e) => e,
       ),
-      onSelected: (item) => controller.selection = item.isEmpty ? null : item,
+      onSelected: (item) => controller.selection = item,
       fieldViewBuilder: (_, textController, focusNode, onSubmitted) {
         controller._textController = textController;
-        for (final listener in controller._listeners) {
-          textController.addListener(listener);
-        }
 
-        return TextField(
-          controller: controller._textController,
-          focusNode: focusNode,
-          readOnly: false,
-          enabled: editMode,
-          style: const TextStyle(color: Colors.black),
-          decoration: InputDecoration(
-            labelText: title ?? 'Sélectionner dans la liste',
-            labelStyle: const TextStyle(color: Colors.black),
-            errorText: state.errorText,
-            suffixIcon: editMode
-                ? IconButton(
-                    onPressed: () {
-                      if (focusNode.hasFocus) focusNode.previousFocus();
-                      controller.selection = null;
-                      textController.clear();
-                      state.didChange(null);
-                    },
-                    icon: const Icon(Icons.clear),
-                  )
-                : null,
+        return Focus(
+          onFocusChange: (hasFocus) {
+            if (!hasFocus) commitSelectionFromText(textController.text);
+          },
+          child: TextFormField(
+            controller: controller._textController,
+            focusNode: focusNode,
+            readOnly: false,
+            enabled: editMode,
+            style: const TextStyle(color: Colors.black),
+            autovalidateMode: AutovalidateMode.onUnfocus,
+            onFieldSubmitted: (_) => onSubmitted(),
+            validator: (value) => validateExactAutocompleteOption<String>(
+              value: value,
+              options: allOptions,
+              optionToString: (e) => e,
+              errorMessage: 'Sélectionner une option dans la liste',
+            ),
+            decoration: InputDecoration(
+              labelText: title ?? 'Sélectionner dans la liste',
+              labelStyle: const TextStyle(color: Colors.black),
+              errorText: state.errorText,
+              suffixIcon: editMode
+                  ? IconButton(
+                      onPressed: () {
+                        if (focusNode.hasFocus) focusNode.previousFocus();
+                        controller.selection = controller.allElementsTitle;
+                        textController.text = controller.allElementsTitle;
+                      },
+                      icon: const Icon(Icons.clear),
+                    )
+                  : null,
+            ),
           ),
         );
       },
