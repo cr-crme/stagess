@@ -1,6 +1,5 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:stagess_common/models/enterprises/enterprise_status.dart';
 import 'package:stagess_common/models/enterprises/job.dart';
 import 'package:stagess_common/models/generic/access_level.dart';
@@ -12,7 +11,6 @@ import 'package:stagess_common_flutter/providers/students_provider.dart';
 import 'package:stagess_common_flutter/providers/teachers_provider.dart';
 import 'package:stagess_common_flutter/widgets/animated_expanding_card.dart';
 import 'package:stagess_common_flutter/widgets/autocomplete_options_builder.dart';
-import 'package:stagess_common_flutter/widgets/checkbox_with_other.dart';
 import 'package:stagess_common_flutter/widgets/entity_picker_tile.dart';
 import 'package:stagess_common_flutter/widgets/incidents_expansion_panel.dart';
 import 'package:stagess_common_flutter/widgets/jobs_expansion_panels/comments_expansion_panel.dart';
@@ -31,9 +29,6 @@ class EnterpriseJobListController {
   final List<Specialization>? _specializationsWhiteList;
   final List<Specialization>? _specializationBlacklist;
 
-  late final _minimumAgeController = TextEditingController(
-    text: _job.minimumAge == 0 ? '' : _job.minimumAge.toString(),
-  );
   late final Map<String, int> _positionsOffered = _job.positionsOffered.map(
     (key, value) => MapEntry(key, value),
   );
@@ -48,8 +43,6 @@ class EnterpriseJobListController {
   final Map<String, int> _positionsOccupied = {};
   Map<String, int> get positionsOccupied =>
       enterpriseStatus == EnterpriseStatus.active ? _positionsOccupied : {};
-
-  late var _preInternshipRequests = _job.preInternshipRequests;
 
   final EntityPickerController? _reservedForPickerController;
   String? get _reservedForSchoolId =>
@@ -93,17 +86,11 @@ class EnterpriseJobListController {
 
   Job get job => _job.copyWith(
         specialization: _specialization,
-        minimumAge: int.tryParse(_minimumAgeController.text),
-        positionsOffered: _realPositionsOffered(keepActiveStatus: false),
-        preInternshipRequests: _preInternshipRequests,
+        positionsOffered: Map.of(_positionsOffered),
         reservedForId: _reservedForPickerController == null
             ? _job.reservedForId
             : (_reservedForPickerController?.selectionId ?? ''),
       );
-
-  void dispose() {
-    _minimumAgeController.dispose();
-  }
 }
 
 class EnterpriseJobListTile extends StatefulWidget {
@@ -168,20 +155,6 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
   }
 
   @override
-  void didUpdateWidget(covariant EnterpriseJobListTile oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _preInternshipRequestsController.forceSetIfDifferent(
-      comparator: CheckboxWithOtherController(
-        elements: PreInternshipRequestTypes.values,
-        initialValues: [
-          ...job.preInternshipRequests.requests.map((e) => e.toString()),
-          job.preInternshipRequests.other ?? '',
-        ],
-      ),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
     final authProvider = AuthProvider.of(context, listen: false);
 
@@ -194,6 +167,12 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
                   widget.controller._reservedForSchoolId == school.id),
         ) ??
         [];
+
+    final showJobPicker = widget.showJobNameTitle ||
+        (widget.editMode && widget.controller._specialization == null);
+    final showEditModeDetailsPlaceholder = widget.editMode &&
+        widget.controller._specialization != null &&
+        !widget.showExtended;
 
     return AnimatedExpandingCard(
       elevation: widget.elevation,
@@ -211,7 +190,7 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
                       Flexible(
                         child: Text(
                           widget.controller._specialization?.idWithName ??
-                              'Aucun métier sélectionné',
+                              'Aucun métier sélectionné (Veuillez sélectionner un plus bas)',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
@@ -260,7 +239,7 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (widget.showJobNameTitle)
+            if (showJobPicker)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: _buildJobPicker(),
@@ -271,8 +250,14 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8.0),
-                    child: _buildMinimumAge(),
                   ),
+                  if (showEditModeDetailsPlaceholder)
+                    Text(
+                      '*Les détails du métier seront affichés ici*',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontStyle: FontStyle.italic,
+                          ),
+                    ),
                   const SizedBox(height: 8),
                   if (!widget.showHeader)
                     Column(
@@ -290,18 +275,20 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
                         const SizedBox(height: 8),
                       ],
                     ),
-                  _buildPrerequisites(),
                   if (widget.showExtended)
                     Padding(
                       padding: const EdgeInsets.only(top: 8.0),
-                      child: AnimatedExpandingCard(
-                          elevation: 0.0,
-                          header: (context, isExpanded) => Text(
-                              isExpanded
-                                  ? 'Moins de détails sur le métier...'
-                                  : 'Plus de détails sur le métier...',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          child: _buildMoreDetails()),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Détails du métier',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildMoreDetails(),
+                        ],
+                      ),
                     ),
                   const SizedBox(height: 12),
                 ],
@@ -325,14 +312,22 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
   Autocomplete<Specialization> _buildJobPicker() {
     return Autocomplete<Specialization>(
       displayStringForOption: (specialization) => specialization.idWithName,
-      optionsBuilder: (textEditingValue) => _availableSpecialization
-          .where(
-            (s) => s.idWithName.toLowerCase().contains(
-                  textEditingValue.text.toLowerCase().trim(),
-                ),
-          )
-          .sorted((a, b) => a.name.compareTo(b.name))
-          .toList(),
+      optionsBuilder: (textEditingValue) {
+        final text = textEditingValue.text.trim();
+
+        // Suggestions are computed here; selection state should not be mutated,
+        // otherwise the parent widget rebuilds while the dropdown is opening and
+        // Enter/click selection becomes inconsistent.
+        if (text.isEmpty) return _availableSpecialization;
+
+        final normalizedText = text.toLowerCase();
+        return _availableSpecialization
+            .where(
+              (s) => s.idWithName.toLowerCase().contains(normalizedText) &&
+                  s.idWithName.toLowerCase() != normalizedText,
+            )
+            .toList();
+      },
       optionsViewBuilder: (context, onSelected, options) =>
           OptionsBuilderForAutocomplete(
         onSelected: onSelected,
@@ -340,9 +335,9 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
         optionToString: (Specialization e) => e.idWithName,
       ),
       onSelected: (specialization) {
-        FocusManager.instance.primaryFocus?.unfocus();
         widget.controller._specialization = specialization;
         setState(() {});
+        // Don't need to unfocus here - the Focus widget will handle validation on blur
       },
       initialValue: TextEditingValue(
         text: widget.controller._specialization?.idWithName ?? '',
@@ -352,62 +347,74 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
           widget.controller._specialization = _availableSpecialization[0];
           controller.text = widget.controller._specialization!.idWithName;
         }
-        return TextFormField(
-          controller: controller,
-          focusNode: focusNode,
-          validator: (value) {
-            if (widget.controller._specialization == null) {
-              return 'Sélectionner un métier.';
-            }
-            if (widget.controller._specializationBlacklist?.contains(
-                  widget.controller._specialization,
-                ) ??
-                false) {
-              return 'Ce métier existe déjà pour cette entreprise.';
-            }
-            return null;
+
+        void commitSelectionFromText(String? rawText) {
+          final matchedSpecialization = _availableSpecialization.firstWhereOrNull(
+            (specialization) =>
+                specialization.idWithName.trim().toLowerCase() ==
+                (rawText?.trim().toLowerCase() ?? ''),
+          );
+          if (matchedSpecialization == null) {
+            widget.controller._specialization = null;
+            setState(() {});
+            return;
+          }
+
+          widget.controller._specialization = matchedSpecialization;
+          setState(() {});
+        }
+
+        return Focus(
+          onFocusChange: (hasFocus) {
+            if (!hasFocus) commitSelectionFromText(controller.text);
           },
-          style: const TextStyle(color: Colors.black),
-          enabled: widget.editMode &&
-              _availableSpecialization.length != 1 &&
-              widget.canChangeSpecialization,
-          decoration: InputDecoration(
-            labelText: '* Métier semi-spécialisé',
-            labelStyle: TextStyle(color: Colors.black),
-            hintText: 'Saisir nom ou n° de métier',
-            suffixIcon: _availableSpecialization.length == 1
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      if (focusNode.hasFocus) focusNode.nextFocus();
-                      widget.controller._specialization = null;
-                      controller.clear();
-                    },
-                  ),
+          child: TextFormField(
+            controller: controller,
+            focusNode: focusNode,
+            readOnly: false,
+            enabled: widget.editMode &&
+                _availableSpecialization.length != 1 &&
+                widget.canChangeSpecialization,
+            style: const TextStyle(color: Colors.black),
+            autovalidateMode: AutovalidateMode.onUnfocus,
+            onFieldSubmitted: (_) => onSubmitted(),
+            validator: (value) {
+              if (widget.controller._specialization == null) {
+                return 'Sélectionner un métier.';
+              }
+              if (widget.controller._specializationBlacklist?.contains(
+                    widget.controller._specialization,
+                  ) ??
+                  false) {
+                return 'Ce métier existe déjà pour cette entreprise.';
+              }
+
+              return validateExactAutocompleteOption<Specialization>(
+                value: value,
+                options: _availableSpecialization,
+                optionToString: (specialization) => specialization.idWithName,
+                errorMessage: 'Sélectionner un métier.',
+              );
+            },
+            decoration: InputDecoration(
+              labelText: '* Métier semi-spécialisé',
+              labelStyle: const TextStyle(color: Colors.black),
+              hintText: 'Saisir nom ou n° de métier',
+              suffixIcon: _availableSpecialization.length == 1
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        if (focusNode.hasFocus) focusNode.previousFocus();
+                        widget.controller._specialization = null;
+                        controller.clear();
+                        setState(() {});
+                      },
+                    ),
+            ),
           ),
         );
       },
-    );
-  }
-
-  Widget _buildMinimumAge() {
-    return TextFormField(
-      controller: widget.controller._minimumAgeController,
-      enabled: widget.editMode,
-      validator: (value) {
-        final current = int.tryParse(value!);
-        if (current == null) return 'Préciser';
-        if (current < 15 || current > 30) return 'Minimum 15 ans';
-        return null;
-      },
-      decoration: const InputDecoration(
-        labelText: '* Âge minimum des stagiaires (ans)',
-        labelStyle: TextStyle(color: Colors.black),
-      ),
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: (widget.editMode ? null : TextStyle(color: Colors.black)),
     );
   }
 
@@ -504,30 +511,6 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
     );
   }
 
-  late final _preInternshipRequestKey = ValueKey(
-    '${job.id}_pre_internship_requests',
-  );
-  late final _preInternshipRequestsController = CheckboxWithOtherController(
-    elements: PreInternshipRequestTypes.values,
-    initialValues: [
-      ...job.preInternshipRequests.requests.map((e) => e.toString()),
-      job.preInternshipRequests.other ?? '',
-    ],
-  );
-
-  Widget _buildPrerequisites() {
-    return BuildPrerequisitesCheckboxes(
-      checkboxKey: _preInternshipRequestKey,
-      controller: _preInternshipRequestsController,
-      enabled: widget.editMode,
-      onChanged: (values) {
-        widget.controller._preInternshipRequests =
-            PreInternshipRequests.fromStrings(values,
-                notApplicableTag: CheckboxWithOther.notApplicableTag);
-      },
-    );
-  }
-
   Widget _buildReservedFor() {
     return Padding(
       padding: const EdgeInsets.only(right: 36.0),
@@ -578,42 +561,6 @@ class _EnterpriseJobListTileState extends State<EnterpriseJobListTile> {
         CommentsExpansionPanel(
             enterpriseId: widget.controller.enterpriseId, job: job)
       ],
-    );
-  }
-}
-
-class BuildPrerequisitesCheckboxes extends StatelessWidget {
-  const BuildPrerequisitesCheckboxes({
-    super.key,
-    required this.controller,
-    required this.checkboxKey,
-    this.enabled = true,
-    this.onChanged,
-    this.hideTitle = false,
-  });
-
-  final Key checkboxKey;
-  final CheckboxWithOtherController<PreInternshipRequestTypes> controller;
-  final bool enabled;
-  final Function(List<String>)? onChanged;
-  final bool hideTitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return CheckboxWithOther<PreInternshipRequestTypes>(
-      key: checkboxKey,
-      controller: controller,
-      title: hideTitle
-          ? null
-          : 'Exigences de l\'entreprise avant d\'accueillir des élèves en stage:',
-      titleStyle: Theme.of(context).textTheme.bodyLarge,
-      otherMaxLength: 500,
-      enabled: enabled,
-      onOptionSelected: (_) {
-        if (onChanged != null) {
-          onChanged!(controller.values);
-        }
-      },
     );
   }
 }

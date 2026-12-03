@@ -51,7 +51,7 @@ class EnterpriseListTile extends StatefulWidget {
 class EnterpriseListTileState extends State<EnterpriseListTile> {
   final _formKey = GlobalKey<FormState>();
   Future<bool> validate() async {
-    if (!widget.forceEditingMode && !_wasDetailsExpanded) return true;
+    if (!widget.forceEditingMode && !_isEditing) return true;
 
     // We do both like so, so all the fields get validated even if one is not valid
     await Future.wait([
@@ -90,7 +90,6 @@ class EnterpriseListTileState extends State<EnterpriseListTile> {
   }
 
   var _fetchFullDataCompleter = Completer<void>();
-  bool _wasDetailsExpanded = false;
   bool _forceDisabled = false;
   bool _isExpanded = false;
   bool _isEditing = false;
@@ -550,54 +549,45 @@ class EnterpriseListTileState extends State<EnterpriseListTile> {
                 const SizedBox(height: 8),
                 _buildJobs(),
                 const SizedBox(height: 8),
-                AnimatedExpandingCard(
-                  elevation: 0.0,
-                  initialExpandedState: widget.forceEditingMode,
-                  onTapHeader: (newState) => _wasDetailsExpanded = true,
-                  header: (ctx, isExpanded) => Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Text(
-                      isExpanded
-                          ? 'Détails de l\'entreprise'
-                          : 'Plus de détails sur l\'entreprise...',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildName(),
-                        const SizedBox(height: 8),
-                        _buildRecruiter(),
-                        const SizedBox(height: 16),
-                        Text('Personne contact',
-                            style: Theme.of(context).textTheme.titleSmall),
-                        const SizedBox(height: 8),
-                        _buildContact(),
-                        const SizedBox(height: 16),
-                        Text('Informations de l\'entreprise',
-                            style: Theme.of(context).textTheme.titleSmall),
-                        const SizedBox(height: 8),
-                        _buildAddress(),
-                        const SizedBox(height: 8),
-                        _buildPhone(),
-                        const SizedBox(height: 8),
-                        _buildFax(),
-                        const SizedBox(height: 8),
-                        _buildWebsite(),
-                        const SizedBox(height: 8),
-                        _buildActivityTypes(),
-                        const SizedBox(height: 16),
-                        Text('Informations légales pour le crédit d\'impôt',
-                            style: Theme.of(context).textTheme.titleSmall),
-                        const SizedBox(height: 8),
-                        _buildHeadquartersAddress(),
-                        const SizedBox(height: 8),
-                        _buildNeq(),
-                      ],
-                    ),
+                Padding(
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Détails de l\'entreprise',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildName(),
+                      const SizedBox(height: 8),
+                      _buildRecruiter(),
+                      const SizedBox(height: 16),
+                      Text('Personne contact',
+                          style: Theme.of(context).textTheme.titleSmall),
+                      const SizedBox(height: 8),
+                      _buildContact(),
+                      const SizedBox(height: 16),
+                      Text('Informations de l\'entreprise',
+                          style: Theme.of(context).textTheme.titleSmall),
+                      const SizedBox(height: 8),
+                      _buildAddress(),
+                      const SizedBox(height: 8),
+                      _buildPhone(),
+                      const SizedBox(height: 8),
+                      _buildFax(),
+                      const SizedBox(height: 8),
+                      _buildWebsite(),
+                      const SizedBox(height: 8),
+                      _buildActivityTypes(),
+                      const SizedBox(height: 16),
+                      Text('Informations légales pour le crédit d\'impôt',
+                          style: Theme.of(context).textTheme.titleSmall),
+                      const SizedBox(height: 8),
+                      _buildHeadquartersAddress(),
+                      const SizedBox(height: 8),
+                      _buildNeq(),
+                    ],
                   ),
                 ),
               ],

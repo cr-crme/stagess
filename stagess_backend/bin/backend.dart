@@ -98,6 +98,7 @@ void main() async {
     firebaseApiKey: firebaseApiKey,
     settings: _devSettings,
     skipLog: const bool.fromEnvironment('STAGESS_SKIP_LOG', defaultValue: true),
+    verboseErrors: true,
   );
 
   final productionConnections = await _connectDatabase(
@@ -173,6 +174,7 @@ Future<Connections> _connectDatabase({
   required String firebaseApiKey,
   required ConnectionSettings settings,
   required bool skipLog,
+  bool verboseErrors = false,
 }) async {
   final sqlInterface = switch (databaseBackend) {
     DatabaseBackend.mock => null,
@@ -229,6 +231,7 @@ Future<Connections> _connectDatabase({
           DatabaseBackend.mock => InternshipsRepositoryMock()
         },
       ),
-      skipLog: skipLog);
+      skipLog: skipLog,
+      verboseErrors: verboseErrors);
   return connections;
 }

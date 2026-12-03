@@ -24,13 +24,15 @@ class Connections {
   final Duration _timeout;
   final String _firebaseApiKey;
   final bool skipLog;
+  final bool verboseErrors;
 
   // coverage:ignore-start
   Connections(
       {Duration timeout = const Duration(seconds: 5),
       required DatabaseManager database,
       required String firebaseApiKey,
-      required this.skipLog})
+      required this.skipLog,
+      this.verboseErrors = false})
       : _timeout = timeout,
         _database = database,
         _firebaseApiKey = firebaseApiKey;
@@ -181,7 +183,7 @@ class Connections {
               id: protocol?.id,
               field: protocol?.field,
               requestType: RequestType.response,
-              data: {'error': 'Invalid request'},
+              data: {'error': verboseErrors ? e.toString() : 'Invalid request'},
               response: Response.failure));
     } catch (e, st) {
       if (!skipLog) {
@@ -197,7 +199,7 @@ class Connections {
               id: protocol?.id,
               field: protocol?.field,
               requestType: RequestType.response,
-              data: {'error': 'Invalid request'},
+              data: {'error': verboseErrors ? e.toString() : 'Invalid request'},
               response: Response.failure));
     }
   }
