@@ -40,7 +40,7 @@ void main() {
         ),
       );
 
-      final enterprise = enterprises[0];
+      assert(enterprises.length == 1);
     });
 
     test('"deserializeItem" works', () {

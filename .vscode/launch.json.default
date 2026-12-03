@@ -22,6 +22,7 @@
             "program": "stagess_backend/bin/backend.dart",
             "toolArgs": [
                 "--define=STAGESS_SKIP_LOG=< [true] | false >",
+                "--define=STAGESS_VERBOSE_ERRORS=< true | [false] >",
             ],
             "env": {
                 "STAGESS_USE_SSL": "< [true] | false >",

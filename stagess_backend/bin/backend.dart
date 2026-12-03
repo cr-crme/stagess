@@ -98,7 +98,8 @@ void main() async {
     firebaseApiKey: firebaseApiKey,
     settings: _devSettings,
     skipLog: const bool.fromEnvironment('STAGESS_SKIP_LOG', defaultValue: true),
-    verboseErrors: true,
+    verboseErrors: const bool.fromEnvironment('STAGESS_VERBOSE_ERRORS',
+        defaultValue: false),
   );
 
   final productionConnections = await _connectDatabase(
