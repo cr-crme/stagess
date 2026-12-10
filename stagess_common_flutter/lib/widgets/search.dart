@@ -19,12 +19,16 @@ class _SearchState extends State<Search> {
   final FocusNode _focusNode = FocusNode();
 
   @override
-  Widget build(BuildContext context) {
-    // Force acquisition of focus for the search field when the widget is built.
+  void initState() {
+    super.initState();
+    // Request focus only once when the widget is first inserted into the tree.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      FocusScope.of(context).requestFocus(_focusNode);
+      if (mounted) FocusScope.of(context).requestFocus(_focusNode);
     });
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Card(
